@@ -39,6 +39,7 @@ export type { StaticGraphViewProps, GraphData, GraphNode, GraphEdge } from './co
 export { default as NodeDetailPanel } from './components/graph/NodeDetailPanel'
 export { default as MessageBubble, StreamingCursor } from './components/chat/MessageBubble'
 export { AgentVoiceCard } from './components/chat/AgentVoiceCard'
+export { resolveToolResultFormat } from './lib/tool-result-format'
 export { default as ToolCallDisplay, CodeCallDisplay, BlockingOutputDisplay, OutputSection } from './components/chat/ToolCallDisplay'
 export { default as ChatThinking, ThinkingDots } from './components/chat/ChatThinking'
 export { default as AssistantResponse } from './components/chat/AssistantResponse'

@@ -17,7 +17,6 @@ export default defineConfig({
         'react/jsx-runtime',
         '@cyber/theme',
         'react-syntax-highlighter',
-        'react-syntax-highlighter/dist/esm/styles/prism',
       ],
     },
   },

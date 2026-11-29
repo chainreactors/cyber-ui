@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react'
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter'
-import { oneDark, oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism'
+import { oneDark, oneLight } from 'react-syntax-highlighter/dist/cjs/styles/prism'
 import { X, GitBranch, Brain, AlertCircle, Route } from 'lucide-react'
 import type { APGNodeData } from '../../lib/event-reducer'
 import { useResolvedTheme } from '../../lib/use-resolved-theme'

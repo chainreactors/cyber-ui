@@ -10,6 +10,14 @@ describe('resolveToolResultFormat', () => {
     })
   })
 
+  it('retains an explicitly structured JSON copy payload in command context', () => {
+    expect(resolveToolResultFormat('{}', '{"ok":true}', 'bash')).toEqual({
+      kind: 'code',
+      language: 'json',
+      code: '{\n  "ok": true\n}',
+    })
+  })
+
   it('uses the request path when the response is a file body', () => {
     expect(resolveToolResultFormat('{"path":"notes.md"}', '# Notes\n\n- one')).toEqual({ kind: 'markdown' })
     expect(resolveToolResultFormat('{"path":"main.py"}', 'def main():\n    return 0')).toEqual({
@@ -31,6 +39,13 @@ describe('resolveToolResultFormat', () => {
     expect(resolveToolResultFormat('{"command":"systemctl status"}', table, 'bash')).toEqual({ kind: 'text' })
     // The same body without that statement is source or a document like any other.
     expect(resolveToolResultFormat('{"command":"systemctl status"}', table).kind).not.toBe('text')
+  })
+
+  it('keeps Markdown-shaped command output as text even when the arguments name a file', () => {
+    const body = '# Fixture summary\n\n- Ready'
+    expect(resolveToolResultFormat('{}', body, 'bash')).toEqual({ kind: 'text' })
+    expect(resolveToolResultFormat('{"path":"fixture.md"}', body, 'bash')).toEqual({ kind: 'text' })
+    expect(resolveToolResultFormat('{"path":"fixture.md"}', body)).toEqual({ kind: 'markdown' })
   })
 
   it('never decides the result format from argument key names', () => {

@@ -163,8 +163,9 @@ function autoDetectedResultFormat(result: string): ToolResultFormat | undefined 
 export function resolveToolResultFormat(toolArgs: string, result: string, requestLanguage?: string): ToolResultFormat {
   const jsonCode = formattedJson(result)
   if (jsonCode !== undefined) return { kind: 'code', language: 'json', code: jsonCode }
+  if (requestLanguage) return { kind: 'text' }
   const pathFormat = pathResultFormat(toolArgs, result)
   if (pathFormat) return pathFormat
   if (hasMarkdownStructure(result)) return { kind: 'markdown' }
-  return (requestLanguage ? undefined : autoDetectedResultFormat(result)) ?? { kind: 'text' }
+  return autoDetectedResultFormat(result) ?? { kind: 'text' }
 }

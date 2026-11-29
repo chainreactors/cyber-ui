@@ -154,10 +154,16 @@ function autoDetectedResultFormat(result: string): ToolResultFormat | undefined 
   return { kind: 'code', language }
 }
 
-/** Resolve the safest renderer without coupling the decision to a tool name. */
-export function resolveToolResultFormat(toolArgs: string, result: string): ToolResultFormat {
+/** Resolve the safest renderer without coupling the decision to a tool name.
+ *  `requestLanguage` is the host's own statement that the request is a command
+ *  (see the host's tool-name map), so the response is a terminal stream: a
+ *  language guessed for it turns `---` rules into headings and `--` columns
+ *  into SQL comments. Guessing the same thing from argument key names would be
+ *  a second rule for one judgement — `{"input":"…"}` is not a command. */
+export function resolveToolResultFormat(toolArgs: string, result: string, requestLanguage?: string): ToolResultFormat {
   const jsonCode = formattedJson(result)
   if (jsonCode !== undefined) return { kind: 'code', language: 'json', code: jsonCode }
+  if (requestLanguage) return { kind: 'text' }
   const pathFormat = pathResultFormat(toolArgs, result)
   if (pathFormat) return pathFormat
   if (hasMarkdownStructure(result)) return { kind: 'markdown' }

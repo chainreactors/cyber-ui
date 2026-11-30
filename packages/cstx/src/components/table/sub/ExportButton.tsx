@@ -5,7 +5,7 @@ import { useClickOutside } from '../../../lib/useClickOutside';
 
 export interface ExportButtonProps {
   compact?: boolean;
-  onExport: (format: 'xlsx' | 'csv' | 'report') => void;
+  onExport: (format: string) => void;
   formats?: string[];
   label?: string;
   formatLabels?: Record<string, string>;
@@ -28,7 +28,7 @@ export function ExportButton({ compact, onExport, formats = ['xlsx', 'csv'], lab
     return (
       <button
         type="button"
-        onClick={() => onExport(formats[0] as 'xlsx' | 'csv' | 'report')}
+        onClick={() => onExport(formats[0])}
         className={cn(
           'flex items-center gap-1.5 rounded-md border text-xs font-medium transition-colors',
           compact ? 'h-7 px-2' : 'h-8 px-2.5',
@@ -67,7 +67,7 @@ export function ExportButton({ compact, onExport, formats = ['xlsx', 'csv'], lab
               <button
                 key={fmt}
                 type="button"
-                onClick={() => { onExport(fmt as 'xlsx' | 'csv' | 'report'); setOpen(false); }}
+                onClick={() => { onExport(fmt); setOpen(false); }}
                 className="flex w-full items-center gap-2 rounded px-2.5 py-1.5 text-xs text-[var(--c-fg,#334155)] hover:bg-[var(--c-surface-2,#f8fafc)] dark:text-[var(--c-fg,#cbd5e1)] dark:hover:bg-[var(--c-surface-2,#1e293b)]"
               >
                 {formatLabels[fmt] ?? FORMAT_LABELS[fmt] ?? fmt}

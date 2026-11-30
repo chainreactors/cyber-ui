@@ -1295,6 +1295,7 @@ export function CSTXTable({
       {/* ── Unified toolbar: title + search + actions in one row ── */}
       <div className={cn(
         'flex items-center gap-2',
+        onExport && 'flex-wrap',
         compact ? 'px-3 py-1.5' : 'px-4 py-2',
       )}>
         {/* Left: title + count */}
@@ -1348,7 +1349,7 @@ export function CSTXTable({
         {!enableSearch && <div className="flex-1" />}
 
         {/* Right: action buttons + selection actions */}
-        <div className="flex shrink-0 items-center gap-1">
+        <div className={cn('flex shrink-0 items-center gap-1', onExport && 'ml-auto max-w-full flex-wrap justify-end')}>
           {enableRowSelection && selectedCount > 0 && (
             <>
               <span className="text-[11px] font-medium tabular-nums" style={{ color: 'var(--c-accent-fg, #60a5fa)' }}>
@@ -1434,6 +1435,7 @@ export function CSTXTable({
           {showExportButton && (
             <ExportButton compact onExport={handleExport} formats={activeExportFormats}
               label={tr('export', 'Export')}
+              busy={config.exportBusy === true} busyLabel={tr('exportBusy', tr('export', 'Export'))}
               formatLabels={Object.fromEntries(activeExportFormats.flatMap(format => typeof i18n[`export.${format}`] === 'string' ? [[format, i18n[`export.${format}`] as string]] : []))}
             />
           )}

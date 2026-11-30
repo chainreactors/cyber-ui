@@ -70,12 +70,12 @@ export const FLAG_DESCRIPTION_MAP: Record<string, string> = {
 export interface FlagCellProps {
   row: Row;
   onToggle: (flag: CstxFlagOption, active: boolean) => void;
-  activeIconClassNames?: Partial<Record<CstxFlagOption['key'], string>>;
+  iconClassNames?: Partial<Record<CstxFlagOption['key'], string>>;
   /** Optional host-provided labels, descriptions, and action text. */
   i18n?: Record<string, unknown>;
 }
 
-export function FlagCell({ row, onToggle, activeIconClassNames, i18n }: FlagCellProps) {
+export function FlagCell({ row, onToggle, iconClassNames, i18n }: FlagCellProps) {
   const node = row as unknown as CSTXNode;
   const activeFlags = CSTX_FLAG_OPTIONS.filter(opt => hasCstxFlag(node, opt.value));
   const hasFlags = activeFlags.length > 0;
@@ -97,7 +97,7 @@ export function FlagCell({ row, onToggle, activeIconClassNames, i18n }: FlagCell
           {hasFlags
             ? activeFlags.slice(0, 2).map(f => {
                 const Icon = FLAG_ICON_MAP[f.key] ?? Flag;
-                const iconClassName = activeIconClassNames?.[f.key];
+                const iconClassName = iconClassNames?.[f.key];
                 return (
                   <span key={f.key} title={flagDescription(f, i18n)}>
                     <Icon className={`h-3 w-3 ${iconClassName ?? ''}`} style={iconClassName ? undefined : { color: FLAG_COLOR_MAP[f.key] }} />
@@ -124,7 +124,7 @@ export function FlagCell({ row, onToggle, activeIconClassNames, i18n }: FlagCell
         {CSTX_FLAG_OPTIONS.map(option => {
           const active = hasCstxFlag(node, option.value);
           const Icon = FLAG_ICON_MAP[option.key] ?? Flag;
-          const iconClassName = active ? activeIconClassNames?.[option.key] : undefined;
+          const iconClassName = iconClassNames?.[option.key];
           return (
             <DropdownMenuItem
               key={option.key}

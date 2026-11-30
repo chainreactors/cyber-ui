@@ -58,6 +58,8 @@ import { parseSearchQuery, matchesFieldSearch } from './hooks/useFieldSearch';
 import { useUrlSlot } from './hooks/useUrlState';
 import type {CSTXNode} from '../../types/transport.gen';
 
+const EMPTY_EXPORT_FORMATS: string[] = [];
+
 type Row = Record<string, unknown>;
 
 export interface TableExportRequest {
@@ -795,6 +797,8 @@ export function CSTXTable({
   const diffField = (config.diffField as string) || '_cstx_diff_change_kind';
   const enableExport = config.enableExport === true;
   const onExport = config.onExport as ((request: TableExportRequest) => void) | undefined;
+  const exportPageFormats = (config.exportPageFormats as string[] | undefined) ?? EMPTY_EXPORT_FORMATS;
+  const exportSelectionFormats = config.exportSelectionFormats as string[] | undefined;
   const exportFormats = (config.exportFormats as string[] | undefined) ?? ['xlsx', 'csv'];
   const exportFilename = config.exportFilename as string | undefined;
   const exportRequiresSelection = config.exportRequiresSelection === true;
@@ -1241,18 +1245,20 @@ export function CSTXTable({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rowSelection]);
   const batchActions = config.batchActions as TableActionConfig[] | undefined;
+  const activeExportFormats = selectedCount > 0 && exportSelectionFormats ? [...exportSelectionFormats, ...exportFormats] : exportFormats;
   const showExportButton = enableExport && (!exportRequiresSelection || selectedCount > 0);
 
   // --- Render ---
   const showHeader = title || commonBadges.length > 0 || columnSelectorEnabled || enableColumnResize || enableExport;
 
-  const handleExport = useCallback((format: 'xlsx' | 'csv' | 'report') => {
-    const exportRows = selectedRows.length > 0 ? selectedRows : table.getFilteredRowModel().rows;
+  const handleExport = useCallback((format: string) => {
+    const selectedOnly = selectedRows.length > 0 && (!onExport || !exportPageFormats.includes(format));
+    const exportRows = selectedOnly ? selectedRows : table.getFilteredRowModel().rows;
     const exportOriginalRows = exportRows.map((row) => row.original);
     const columnDefs = visibleColumns.map((c) => ({ key: c.key, title: c.title ?? c.key }));
 
     if (onExport) {
-      onExport({ format, rows: exportOriginalRows, columns: columnDefs, selectedOnly: selectedRows.length > 0, types: [...typeFilter] });
+      onExport({ format, rows: exportOriginalRows, columns: columnDefs, selectedOnly, types: [...typeFilter] });
       return;
     }
     if (format === 'csv') {
@@ -1278,7 +1284,7 @@ export function CSTXTable({
         selectedOnly: selectedRows.length > 0,
       });
     }
-  }, [exportFilename, onAction, onExport, selectedRows, table, title, typeFilter, visibleColumns]);
+  }, [exportFilename, exportPageFormats, onAction, onExport, selectedRows, table, title, typeFilter, visibleColumns]);
   const hasActiveFilters = typeFilter.size > 0 || !!globalFilter;
   const showFilterChips = typeFilter.size > 0 && typeFilter.size < typeValues.length;
   const [filterPanelOpen, setFilterPanelOpen] = useState(false);
@@ -1289,6 +1295,7 @@ export function CSTXTable({
       {/* ── Unified toolbar: title + search + actions in one row ── */}
       <div className={cn(
         'flex items-center gap-2',
+        onExport && 'flex-wrap',
         compact ? 'px-3 py-1.5' : 'px-4 py-2',
       )}>
         {/* Left: title + count */}
@@ -1342,7 +1349,7 @@ export function CSTXTable({
         {!enableSearch && <div className="flex-1" />}
 
         {/* Right: action buttons + selection actions */}
-        <div className="flex shrink-0 items-center gap-1">
+        <div className={cn('flex shrink-0 items-center gap-1', onExport && 'ml-auto max-w-full flex-wrap justify-end')}>
           {enableRowSelection && selectedCount > 0 && (
             <>
               <span className="text-[11px] font-medium tabular-nums" style={{ color: 'var(--c-accent-fg, #60a5fa)' }}>
@@ -1426,9 +1433,10 @@ export function CSTXTable({
             />
           )}
           {showExportButton && (
-            <ExportButton compact onExport={handleExport} formats={exportFormats}
+            <ExportButton compact onExport={handleExport} formats={activeExportFormats}
               label={tr('export', 'Export')}
-              formatLabels={Object.fromEntries(exportFormats.flatMap(format => typeof i18n[`export.${format}`] === 'string' ? [[format, i18n[`export.${format}`] as string]] : []))}
+              busy={config.exportBusy === true} busyLabel={tr('exportBusy', tr('export', 'Export'))}
+              formatLabels={Object.fromEntries(activeExportFormats.flatMap(format => typeof i18n[`export.${format}`] === 'string' ? [[format, i18n[`export.${format}`] as string]] : []))}
             />
           )}
         </div>

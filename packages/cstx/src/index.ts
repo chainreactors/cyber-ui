@@ -165,6 +165,7 @@ export type { CellRendererFn } from './lib/renderers';
 export type { ColumnConfig } from './components/table/columns';
 export { inferColumns, applyExclusions, flattenRow, isMetaKey } from './components/table/columns';
 
+export { ExportButton } from './components/table/sub/ExportButton';
 export type { TableExportRequest } from './components/table/DataTable';
 
 // Table sub-components

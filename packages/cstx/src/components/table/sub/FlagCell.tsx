@@ -53,7 +53,7 @@ export const FLAG_COLOR_MAP: Record<string, string> = {
   HONEYPOT: '#b57bff',
   NOISE: 'var(--c-faint, #8293b2)',
   FALSE_POSITIVE: 'var(--c-danger, #e5705c)',
-  MANUAL_IGNORED: 'var(--c-faint, #8293b2)',
+  MANUAL_IGNORED: 'var(--c-flag-manual-ignored, var(--c-faint, #8293b2))',
   THREAT_PRESENT: 'var(--c-warn, #edb35c)',
   HISTORIC_VULNERABLE: 'var(--c-accent, #5f9df7)',
 };

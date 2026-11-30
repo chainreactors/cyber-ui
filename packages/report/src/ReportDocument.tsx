@@ -6,6 +6,7 @@ import type { TrafficHttpView } from '@cyber/traffic'
 import type { CstxReportPreview } from '@cyber/cstx'
 import { parseHttpExchange } from './http'
 import { ReportTaskPreview } from './ReportAppendix'
+import { useOverflowScrollFocus } from './use-overflow-scroll-focus'
 import type { ReportVulnerabilityRecord } from './vulnerability'
 
 // A report reaches this renderer as an already-sanitized hast tree: the owner of
@@ -69,9 +70,11 @@ interface RenderContext {
   sectionHeadings: Heading[]
   headingsByLabel: Map<string, Heading[]>
   componentNames: ReadonlySet<string>
-  renderHttpView?: (view: TrafficHttpView) => ReactNode
+  renderHttpView?: (view: TrafficHttpView, exchangeName?: string) => ReactNode
   renderFindingActions?: (finding: ReportFindingBinding) => ReactNode
   renderCodeBlock?: (block: ReportCodeBlock) => ReactNode
+  /** Render parsed prose; the second argument is the original inline code UI. */
+  renderInlineText?: (text: string, inlineCode?: ReactNode) => ReactNode
   fitHttpView?: boolean
 }
 
@@ -150,10 +153,11 @@ function headingSlug(label: string, index: number): string {
 function prepareContext(
   nodes: RootContent[],
   componentNames: readonly string[],
-  renderHttpView?: (view: TrafficHttpView) => ReactNode,
+  renderHttpView?: (view: TrafficHttpView, exchangeName?: string) => ReactNode,
   renderFindingActions?: (finding: ReportFindingBinding) => ReactNode,
   renderCodeBlock?: (block: ReportCodeBlock) => ReactNode,
   fitHttpView?: boolean,
+  renderInlineText?: RenderContext['renderInlineText'],
 ): RenderContext {
   const headingIds = new WeakMap<Element, string>()
   const headings: Heading[] = []
@@ -191,6 +195,7 @@ function prepareContext(
     renderHttpView,
     renderFindingActions,
     renderCodeBlock,
+    renderInlineText,
     fitHttpView,
   }
 }
@@ -215,7 +220,21 @@ class ComponentBoundary extends Component<
 // --- components ---
 
 function renderNodes(nodes: (RootContent | ElementContent)[], context: RenderContext): ReactNode[] {
-  return nodes.map((node, index) => <Fragment key={index}>{renderNode(node, context)}</Fragment>)
+  if (!context.renderInlineText) {
+    return nodes.map((node, index) => <Fragment key={index}>{renderNode(node, context)}</Fragment>)
+  }
+  const plain = { ...context, renderInlineText: undefined }
+  const emphasis = (node: RootContent | ElementContent | undefined) => isElement(node) && /^(em|strong|del)$/.test(node.tagName)
+  const text = (node: RootContent | ElementContent | undefined) => node?.type === 'text' ? node.value : ''
+  return nodes.map((node, index) => {
+    const left = nodes[index - 1]
+    const right = nodes[index + 1]
+    // Do not turn a fragment adjoining emphasis into its own link.
+    const joined = (emphasis(node) && (/[\w.\/\\-]$/.test(text(left)) || /^[\w.\/\\-]/.test(text(right))))
+      || (emphasis(left) && /^[\w.\/\\-]/.test(text(node)))
+      || (emphasis(right) && /[\w.\/\\-]$/.test(text(node)))
+    return <Fragment key={index}>{renderNode(node, joined ? plain : context)}</Fragment>
+  })
 }
 
 // Pretty-printed report HTML contains indentation text between table elements.
@@ -234,8 +253,9 @@ function renderTableNodes(nodes: (RootContent | ElementContent)[], context: Rend
  * packet or shell transcript has no language to colour, and highlighting would
  * mean transforming bytes that the report exists to reproduce exactly.
  */
-function EvidencePre({ node, label }: { node: Element; label?: string }) {
+function EvidencePre({ node, label, copyLabel }: { node: Element; label?: string; copyLabel?: string }) {
   const code = textOf(node)
+  const scrollFocus = useOverflowScrollFocus(copyLabel ? label : undefined, code)
   const [copied, setCopied] = useState(false)
 
   return (
@@ -244,7 +264,7 @@ function EvidencePre({ node, label }: { node: Element; label?: string }) {
         <span className="text-[11px] font-semibold text-primary">{label ?? 'Evidence'}</span>
         <button
           type="button"
-          aria-label="Copy evidence"
+          aria-label={copyLabel ?? 'Copy evidence'}
           className="text-muted-foreground transition-colors hover:text-foreground"
           onClick={(event) => {
             void copyToClipboard(code, event.currentTarget)
@@ -270,6 +290,7 @@ function EvidencePre({ node, label }: { node: Element; label?: string }) {
       </div>
       <pre
         {...passthroughProps(node)}
+        {...scrollFocus}
         className="m-0 max-h-[420px] overflow-auto whitespace-pre-wrap break-words px-3 py-2 font-mono text-xs leading-[18px]"
       >
         {code}
@@ -311,6 +332,7 @@ function packetLabel(node: Element, index: number): string {
  * renders as labelled code — the common case, not a failure path.
  */
 function HttpEvidence({ node, context }: { node: Element; context: RenderContext }) {
+  const exchangeName = stringProp(node, 'dataFindingHttpName')
   const packets = node.children.filter(isElement).filter((child) => child.tagName === 'pre')
   const intro = node.children.filter((child) => !(isElement(child) && child.tagName === 'pre'))
 
@@ -326,15 +348,15 @@ function HttpEvidence({ node, context }: { node: Element; context: RenderContext
   }, [node])
 
   return (
-    <section {...passthroughProps(node)} className="my-3" aria-label="HTTP evidence">
+    <section {...passthroughProps(node)} className="my-3" aria-label={exchangeName ?? 'HTTP evidence'}>
       {renderNodes(intro, context)}
       {view && context.renderHttpView ? (
         <div className={cn('overflow-hidden rounded-md border border-border', !context.fitHttpView && 'h-[420px]')}>
-          {context.renderHttpView(view)}
+          {context.renderHttpView(view, exchangeName)}
         </div>
       ) : (
         packets.map((packet, index) => (
-          <EvidencePre key={index} node={packet} label={packetLabel(packet, index)} />
+          <EvidencePre key={index} node={packet} label={packetLabel(packet, index)} copyLabel={stringProp(packet, 'dataFindingHttpCopyLabel')} />
         ))
       )}
     </section>
@@ -530,7 +552,7 @@ function renderSemantic(node: Element, context: RenderContext): ReactNode {
     case 'code': {
       const isLong = stringProp(node, 'dataInlineCode') === 'long'
         || textOf(node).length >= LONG_INLINE_CODE_LENGTH
-      return (
+      const inline = (
         <code
           {...props}
           data-inline-code={isLong ? 'long' : undefined}
@@ -538,9 +560,10 @@ function renderSemantic(node: Element, context: RenderContext): ReactNode {
             ? 'font-mono text-xs leading-[inherit] align-baseline text-primary [overflow-wrap:anywhere]'
             : 'rounded border border-primary/10 bg-primary/[0.065] px-1 py-0.5 font-mono text-xs text-primary'}
         >
-          {children()}
+          {renderNodes(node.children, { ...context, renderInlineText: undefined })}
         </code>
       )
+      return context.renderInlineText?.(textOf(node), inline) ?? inline
     }
     case 'kbd': return <kbd {...props} className="rounded border border-primary/15 bg-primary/[0.04] px-1 py-0.5 font-mono text-xs text-primary">{children()}</kbd>
     case 'samp': return <samp {...props} className="font-mono text-xs">{children()}</samp>
@@ -643,8 +666,11 @@ function renderSemantic(node: Element, context: RenderContext): ReactNode {
 }
 
 function renderNode(node: RootContent | ElementContent, context: RenderContext): ReactNode {
-  if (node.type === 'text') return node.value
+  if (node.type === 'text') return context.renderInlineText?.(node.value) ?? node.value
   if (!isElement(node)) return null
+  if (context.renderInlineText && (node.tagName === 'a' || node.tagName === 'pre' || node.tagName === 'button' || stringProp(node, 'dataEvidenceId'))) {
+    context = { ...context, renderInlineText: undefined }
+  }
 
   const component = stringProp(node, 'dataReportComponent')
   if (!isRegistered(component, context)) return renderSemantic(node, context)
@@ -661,7 +687,7 @@ export interface ReportDocumentProps {
   /** Component identities from the platform-owned report contract table. */
   componentNames: readonly string[]
   /** Optional owner-provided upgrade for parsed HTTP evidence. */
-  renderHttpView?: (view: TrafficHttpView) => ReactNode
+  renderHttpView?: (view: TrafficHttpView, exchangeName?: string) => ReactNode
   /**
    * Optional owner-provided actions for a finding card — resolving `vulnId`
    * against live platform data, for example. Omitted, cards render as before,
@@ -673,6 +699,8 @@ export interface ReportDocumentProps {
    * Omitted, they render as verbatim evidence blocks.
    */
   renderCodeBlock?: (block: ReportCodeBlock) => ReactNode
+  /** Render parsed prose; the second argument is the original inline code UI. */
+  renderInlineText?: (text: string, inlineCode?: ReactNode) => ReactNode
   /**
    * The owner's HTTP view sizes itself to its packets. Omitted, the view gets
    * the fixed frame a fill-height viewer needs.
@@ -695,6 +723,7 @@ export function ReportDocument({
   renderHttpView,
   renderFindingActions,
   renderCodeBlock,
+  renderInlineText,
   fitHttpView,
   assetPreview,
   vulnerabilities,
@@ -704,7 +733,7 @@ export function ReportDocument({
   className,
 }: ReportDocumentProps) {
   const rendered = useMemo(() => {
-    const context = prepareContext(tree.children, componentNames, renderHttpView, renderFindingActions, renderCodeBlock, fitHttpView)
+    const context = prepareContext(tree.children, componentNames, renderHttpView, renderFindingActions, renderCodeBlock, fitHttpView, renderInlineText)
     const firstContentIndex = tree.children.findIndex((node) => (
       isElement(node) || (node.type === 'text' && node.value.trim() !== '')
     ))
@@ -719,7 +748,7 @@ export function ReportDocument({
         context,
       ),
     }
-  }, [tree, componentNames, renderHttpView, renderFindingActions, renderCodeBlock, fitHttpView])
+  }, [tree, componentNames, renderHttpView, renderFindingActions, renderCodeBlock, fitHttpView, renderInlineText])
 
   return (
     <div className={cn('cyber-report text-muted-foreground', className)}>

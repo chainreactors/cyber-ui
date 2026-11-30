@@ -17,3 +17,4 @@ export {
   type StandaloneReportOptions,
 } from './standalone'
 export { parseHttpExchange, type RawHttpMessage } from './http'
+export { useOverflowScrollFocus } from './use-overflow-scroll-focus'

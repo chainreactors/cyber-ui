@@ -6,6 +6,7 @@ import type { TrafficHttpView } from '@cyber/traffic'
 import type { CstxReportPreview } from '@cyber/cstx'
 import { parseHttpExchange } from './http'
 import { ReportTaskPreview } from './ReportAppendix'
+import { useOverflowScrollFocus } from './use-overflow-scroll-focus'
 import type { ReportVulnerabilityRecord } from './vulnerability'
 
 // A report reaches this renderer as an already-sanitized hast tree: the owner of
@@ -69,7 +70,7 @@ interface RenderContext {
   sectionHeadings: Heading[]
   headingsByLabel: Map<string, Heading[]>
   componentNames: ReadonlySet<string>
-  renderHttpView?: (view: TrafficHttpView) => ReactNode
+  renderHttpView?: (view: TrafficHttpView, exchangeName?: string) => ReactNode
   renderFindingActions?: (finding: ReportFindingBinding) => ReactNode
   renderCodeBlock?: (block: ReportCodeBlock) => ReactNode
   fitHttpView?: boolean
@@ -150,7 +151,7 @@ function headingSlug(label: string, index: number): string {
 function prepareContext(
   nodes: RootContent[],
   componentNames: readonly string[],
-  renderHttpView?: (view: TrafficHttpView) => ReactNode,
+  renderHttpView?: (view: TrafficHttpView, exchangeName?: string) => ReactNode,
   renderFindingActions?: (finding: ReportFindingBinding) => ReactNode,
   renderCodeBlock?: (block: ReportCodeBlock) => ReactNode,
   fitHttpView?: boolean,
@@ -234,8 +235,9 @@ function renderTableNodes(nodes: (RootContent | ElementContent)[], context: Rend
  * packet or shell transcript has no language to colour, and highlighting would
  * mean transforming bytes that the report exists to reproduce exactly.
  */
-function EvidencePre({ node, label }: { node: Element; label?: string }) {
+function EvidencePre({ node, label, copyLabel }: { node: Element; label?: string; copyLabel?: string }) {
   const code = textOf(node)
+  const scrollFocus = useOverflowScrollFocus(copyLabel ? label : undefined, code)
   const [copied, setCopied] = useState(false)
 
   return (
@@ -244,7 +246,7 @@ function EvidencePre({ node, label }: { node: Element; label?: string }) {
         <span className="text-[11px] font-semibold text-primary">{label ?? 'Evidence'}</span>
         <button
           type="button"
-          aria-label="Copy evidence"
+          aria-label={copyLabel ?? 'Copy evidence'}
           className="text-muted-foreground transition-colors hover:text-foreground"
           onClick={(event) => {
             void copyToClipboard(code, event.currentTarget)
@@ -270,6 +272,7 @@ function EvidencePre({ node, label }: { node: Element; label?: string }) {
       </div>
       <pre
         {...passthroughProps(node)}
+        {...scrollFocus}
         className="m-0 max-h-[420px] overflow-auto whitespace-pre-wrap break-words px-3 py-2 font-mono text-xs leading-[18px]"
       >
         {code}
@@ -311,6 +314,7 @@ function packetLabel(node: Element, index: number): string {
  * renders as labelled code — the common case, not a failure path.
  */
 function HttpEvidence({ node, context }: { node: Element; context: RenderContext }) {
+  const exchangeName = stringProp(node, 'dataFindingHttpName')
   const packets = node.children.filter(isElement).filter((child) => child.tagName === 'pre')
   const intro = node.children.filter((child) => !(isElement(child) && child.tagName === 'pre'))
 
@@ -326,15 +330,15 @@ function HttpEvidence({ node, context }: { node: Element; context: RenderContext
   }, [node])
 
   return (
-    <section {...passthroughProps(node)} className="my-3" aria-label="HTTP evidence">
+    <section {...passthroughProps(node)} className="my-3" aria-label={exchangeName ?? 'HTTP evidence'}>
       {renderNodes(intro, context)}
       {view && context.renderHttpView ? (
         <div className={cn('overflow-hidden rounded-md border border-border', !context.fitHttpView && 'h-[420px]')}>
-          {context.renderHttpView(view)}
+          {context.renderHttpView(view, exchangeName)}
         </div>
       ) : (
         packets.map((packet, index) => (
-          <EvidencePre key={index} node={packet} label={packetLabel(packet, index)} />
+          <EvidencePre key={index} node={packet} label={packetLabel(packet, index)} copyLabel={stringProp(packet, 'dataFindingHttpCopyLabel')} />
         ))
       )}
     </section>
@@ -661,7 +665,7 @@ export interface ReportDocumentProps {
   /** Component identities from the platform-owned report contract table. */
   componentNames: readonly string[]
   /** Optional owner-provided upgrade for parsed HTTP evidence. */
-  renderHttpView?: (view: TrafficHttpView) => ReactNode
+  renderHttpView?: (view: TrafficHttpView, exchangeName?: string) => ReactNode
   /**
    * Optional owner-provided actions for a finding card — resolving `vulnId`
    * against live platform data, for example. Omitted, cards render as before,

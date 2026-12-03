@@ -29,6 +29,7 @@ interface FileManagerCoreProps {
   onOpenTab?: (title: string, module: string, subModule?: string, component?: unknown) => void
   className?: string
   initialSelectedId?: string
+  openInitialPath?: boolean
   showTree?: boolean
   splitDirection?: 'horizontal' | 'vertical'
   allowTreeOnly?: boolean
@@ -41,6 +42,7 @@ const FileManagerCore: React.FC<FileManagerCoreProps> = ({
   onOpenTab,
   className,
   initialSelectedId,
+  openInitialPath = false,
   showTree = true,
   splitDirection = 'horizontal',
   allowTreeOnly = false,
@@ -221,21 +223,31 @@ const FileManagerCore: React.FC<FileManagerCoreProps> = ({
 
   // Initialize - wait for session to be loaded, only once
   const pendingInitialSelection = useRef(initialSelectedId)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [revealSelection, setRevealSelection] = useState(false)
   useEffect(() => {
     const id = pendingInitialSelection.current
     if (!id || !state.currentDirPath) return
     pendingInitialSelection.current = undefined
     if (state.currentDirFiles.some(file => !file.isDirectory && file.id === id)) {
       state.setSelection({ selectedIds: new Set([id]), lastSelectedId: id, selectRange: false })
+      setRevealSelection(true)
     }
   }, [state.currentDirPath, state.currentDirFiles, state.setSelection])
+  useEffect(() => {
+    if (!revealSelection) return
+    const row = containerRef.current?.querySelector<HTMLElement>('tr[aria-selected="true"]')
+    if (!row) return
+    setRevealSelection(false)
+    row.scrollIntoView({ block: 'nearest' })
+  }, [revealSelection, state.selection.selectedIds, layoutMode])
 
   const hasInitialized = useRef(false)
   useEffect(() => {
     if (sessionId && session && !hasInitialized.current) {
       hasInitialized.current = true
       // A deep link must resolve against the requested directory, not history.
-      if (initialSelectedId) {
+      if (initialSelectedId || openInitialPath) {
         void state.initializeFileSystem()
         return
       }
@@ -257,7 +269,7 @@ const FileManagerCore: React.FC<FileManagerCoreProps> = ({
         })
       }
     }
-  }, [sessionId, session, initialSelectedId])
+  }, [sessionId, session, initialSelectedId, openInitialPath])
 
   // Debounced cache write effect
   useEffect(() => {
@@ -422,7 +434,7 @@ const FileManagerCore: React.FC<FileManagerCoreProps> = ({
       matchedNodeIds={state.matchedNodeIds}
       treeSearchQuery={state.treeSearchQuery}
     >
-    <div className={`h-full flex flex-col file-manager-container ${className}`}>
+    <div ref={containerRef} className={`h-full flex flex-col file-manager-container ${className}`}>
       {showTree && !state.isMobile && (splitDirection === 'vertical' || layoutMode === 'tree') && fileToolbar}
       {/* Main content */}
       <div className="flex-1 flex overflow-hidden">
@@ -569,6 +581,8 @@ export interface FileManagerProps {
   initialPath?: string
   /** Select an existing file in the initial directory once it loads. */
   initialSelectedId?: string
+  /** Open the initial directory instead of restoring the last browsed one. */
+  openInitialPath?: boolean
   isWindows?: boolean
   maxHistory?: number
   messages?: Record<string, string>
@@ -591,6 +605,7 @@ export function FileManager({
   historyKey,
   initialPath: initialPathInput = '',
   initialSelectedId,
+  openInitialPath,
   isWindows: isWindowsInput,
   maxHistory = 12,
   messages,
@@ -644,6 +659,7 @@ export function FileManager({
         session={{ workdir: initialPath, type: isWindows ? 'windows' : 'unix' }}
         className={className}
         initialSelectedId={initialSelectedId}
+        openInitialPath={openInitialPath}
         showTree={showTree}
         splitDirection={splitDirection}
         allowTreeOnly={allowTreeOnly}

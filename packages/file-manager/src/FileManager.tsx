@@ -223,14 +223,24 @@ const FileManagerCore: React.FC<FileManagerCoreProps> = ({
 
   // Initialize - wait for session to be loaded, only once
   const pendingInitialSelection = useRef(initialSelectedId)
+  const containerRef = useRef<HTMLDivElement>(null)
+  const [revealSelection, setRevealSelection] = useState(false)
   useEffect(() => {
     const id = pendingInitialSelection.current
     if (!id || !state.currentDirPath) return
     pendingInitialSelection.current = undefined
     if (state.currentDirFiles.some(file => !file.isDirectory && file.id === id)) {
       state.setSelection({ selectedIds: new Set([id]), lastSelectedId: id, selectRange: false })
+      setRevealSelection(true)
     }
   }, [state.currentDirPath, state.currentDirFiles, state.setSelection])
+  useEffect(() => {
+    if (!revealSelection) return
+    const row = containerRef.current?.querySelector<HTMLElement>('tr[aria-selected="true"]')
+    if (!row) return
+    setRevealSelection(false)
+    row.scrollIntoView({ block: 'nearest' })
+  }, [revealSelection, state.selection.selectedIds, layoutMode])
 
   const hasInitialized = useRef(false)
   useEffect(() => {
@@ -424,7 +434,7 @@ const FileManagerCore: React.FC<FileManagerCoreProps> = ({
       matchedNodeIds={state.matchedNodeIds}
       treeSearchQuery={state.treeSearchQuery}
     >
-    <div className={`h-full flex flex-col file-manager-container ${className}`}>
+    <div ref={containerRef} className={`h-full flex flex-col file-manager-container ${className}`}>
       {showTree && !state.isMobile && (splitDirection === 'vertical' || layoutMode === 'tree') && fileToolbar}
       {/* Main content */}
       <div className="flex-1 flex overflow-hidden">

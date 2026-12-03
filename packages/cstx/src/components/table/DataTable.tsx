@@ -42,6 +42,7 @@ import {
   isMetaKey,
   sparseColumnKeys,
 } from './columns';
+import { batchSelectionUpdates } from './controlledSelection';
 import { TypeFilterBar } from './sub/TypeFilterBar';
 import { ColumnSelector } from './sub/ColumnSelector';
 import { PaginationBar } from './sub/PaginationBar';
@@ -853,12 +854,13 @@ export function CSTXTable({
   // Dialog pickers can own selection so it survives closing, paging and imports.
   const controlledRowSelection = config.rowSelection as RowSelectionState | undefined;
   const rowSelection = controlledRowSelection ?? internalRowSelection;
+  const [applySelectionUpdate] = useState(batchSelectionUpdates);
   const setRowSelection = (update: React.SetStateAction<RowSelectionState>) => {
     if (controlledRowSelection === undefined) {
       setInternalRowSelection(update);
       return;
     }
-    const next = typeof update === 'function' ? update(rowSelection) : update;
+    const next = applySelectionUpdate(rowSelection, update);
     const selectedIds = Object.keys(next).filter((id) => next[id]);
     onAction?.('selection-change', {
       count: selectedIds.length,
@@ -948,10 +950,18 @@ export function CSTXTable({
   }, [metaKeySet, sparseKeySet]);
 
   const [userVisibility, setUserVisibility] = useState<Record<string, boolean>>({});
+  const controlledVisibility = config.columnVisibility as Record<string, boolean> | undefined;
+  const visibility = controlledVisibility ?? userVisibility;
   const isColumnVisible = useCallback(
-    (key: string) => (key in userVisibility ? userVisibility[key] : !defaultHiddenKeySet.has(key)),
-    [userVisibility, defaultHiddenKeySet],
+    (key: string) => (key in visibility ? visibility[key] : !defaultHiddenKeySet.has(key)),
+    [visibility, defaultHiddenKeySet],
   );
+  const columnsSignature = JSON.stringify([allColumns.map((c) => [c.key, c.title]), Array.from(defaultHiddenKeySet)]);
+  useEffect(() => {
+    if (controlledVisibility === undefined) return;
+    onAction?.('columns-change', { columns: allColumns, hiddenByDefault: Array.from(defaultHiddenKeySet) });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [columnsSignature, controlledVisibility === undefined]);
   const toggleColumnVisibility = useCallback(
     (key: string) => setUserVisibility((prev) => ({ ...prev, [key]: !(prev[key] ?? !defaultHiddenKeySet.has(key)) })),
     [defaultHiddenKeySet],
@@ -1287,7 +1297,7 @@ export function CSTXTable({
   return (
     <div className="overflow-hidden rounded-lg border border-[var(--c-line,#e2e8f0)] bg-[var(--c-surface,#fff)] dark:border-[var(--c-line,#334155)] dark:bg-[var(--c-surface,#0f172a)]">
       {/* ── Unified toolbar: title + search + actions in one row ── */}
-      <div className={cn(
+      {config.toolbar !== false && <div className={cn(
         'flex items-center gap-2',
         compact ? 'px-3 py-1.5' : 'px-4 py-2',
       )}>
@@ -1432,7 +1442,7 @@ export function CSTXTable({
             />
           )}
         </div>
-      </div>
+      </div>}
 
       {/* ── Filter panel (collapsible) ── */}
       {hasTypeFilter && filterPanelOpen && (

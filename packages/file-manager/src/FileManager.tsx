@@ -29,6 +29,7 @@ interface FileManagerCoreProps {
   onOpenTab?: (title: string, module: string, subModule?: string, component?: unknown) => void
   className?: string
   initialSelectedId?: string
+  openInitialPath?: boolean
   showTree?: boolean
   splitDirection?: 'horizontal' | 'vertical'
   allowTreeOnly?: boolean
@@ -41,6 +42,7 @@ const FileManagerCore: React.FC<FileManagerCoreProps> = ({
   onOpenTab,
   className,
   initialSelectedId,
+  openInitialPath = false,
   showTree = true,
   splitDirection = 'horizontal',
   allowTreeOnly = false,
@@ -235,7 +237,7 @@ const FileManagerCore: React.FC<FileManagerCoreProps> = ({
     if (sessionId && session && !hasInitialized.current) {
       hasInitialized.current = true
       // A deep link must resolve against the requested directory, not history.
-      if (initialSelectedId) {
+      if (initialSelectedId || openInitialPath) {
         void state.initializeFileSystem()
         return
       }
@@ -257,7 +259,7 @@ const FileManagerCore: React.FC<FileManagerCoreProps> = ({
         })
       }
     }
-  }, [sessionId, session, initialSelectedId])
+  }, [sessionId, session, initialSelectedId, openInitialPath])
 
   // Debounced cache write effect
   useEffect(() => {
@@ -569,6 +571,8 @@ export interface FileManagerProps {
   initialPath?: string
   /** Select an existing file in the initial directory once it loads. */
   initialSelectedId?: string
+  /** Open the initial directory instead of restoring the last browsed one. */
+  openInitialPath?: boolean
   isWindows?: boolean
   maxHistory?: number
   messages?: Record<string, string>
@@ -591,6 +595,7 @@ export function FileManager({
   historyKey,
   initialPath: initialPathInput = '',
   initialSelectedId,
+  openInitialPath,
   isWindows: isWindowsInput,
   maxHistory = 12,
   messages,
@@ -644,6 +649,7 @@ export function FileManager({
         session={{ workdir: initialPath, type: isWindows ? 'windows' : 'unix' }}
         className={className}
         initialSelectedId={initialSelectedId}
+        openInitialPath={openInitialPath}
         showTree={showTree}
         splitDirection={splitDirection}
         allowTreeOnly={allowTreeOnly}

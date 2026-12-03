@@ -13,6 +13,15 @@ export interface StandaloneReportOptions {
   vulnerabilities?: readonly ReportVulnerabilityRecord[] | null
   vulnerabilitiesTitle?: string
   vulnerabilitiesDescription?: string
+  /** Wordmark and colors of the export; omitted means the Cyber brand. */
+  brand?: StandaloneReportBrand
+}
+
+/** An empty wordmark prints none; an empty ink or accent falls back to neutral slate. */
+export interface StandaloneReportBrand {
+  wordmark?: string
+  ink?: string
+  accent?: string
 }
 
 const REPORT_EXPORT_CSP = [
@@ -28,8 +37,41 @@ const REPORT_EXPORT_CSP = [
 ].join('; ')
 
 // Match the graphite tile and red core of the Cyber favicon.
-const REPORT_BRAND_INK = '#090b10'
-const REPORT_BRAND_RED = '#ff3b3f'
+export const CYBER_REPORT_BRAND: StandaloneReportBrand = { wordmark: 'CYBER', ink: '#090b10', accent: '#ff3b3f' }
+const NEUTRAL_REPORT_INK = '#16243a'
+const HEX_COLOR = /^#[0-9a-f]{6}$/i
+
+interface ReportPalette {
+  wordmark: string
+  ink: string
+  inkRgb: string
+  rule: string
+  ruleRgb: string
+}
+
+function reportPalette(brand: StandaloneReportBrand): ReportPalette {
+  const ink = brand.ink && HEX_COLOR.test(brand.ink) ? brand.ink : NEUTRAL_REPORT_INK
+  const rule = brand.accent && HEX_COLOR.test(brand.accent) ? brand.accent : ink
+  return { wordmark: brand.wordmark?.trim() ?? '', ink, inkRgb: hexRgb(ink), rule, ruleRgb: hexRgb(rule) }
+}
+
+function hexRgb(hex: string): string {
+  const value = Number.parseInt(hex.slice(1), 16)
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255].join(', ')
+}
+
+function cssString(value: string): string {
+  return `"${value.replace(/[\\"]/g, '\\$&').replace(/[\r\n]+/g, ' ')}"`
+}
+
+function pageWordmark(wordmark: string, ink: string): string {
+  if (!wordmark) return ''
+  return [
+    `    @top-left { content: ${cssString(`${wordmark} / REPORT`)}; font: 8pt sans-serif; color: ${ink}; letter-spacing: 1pt; }`,
+    `    @bottom-left { content: ${cssString(wordmark)}; font: 8pt sans-serif; color: ${ink}; }`,
+    '',
+  ].join('\n')
+}
 
 /**
  * Offline presentation for the same semantic component contract rendered by
@@ -37,24 +79,25 @@ const REPORT_BRAND_RED = '#ff3b3f'
  * downloaded report must not depend on the host application's runtime, Tailwind bundle, or a
  * network resource to remain readable.
  */
-export const STANDALONE_REPORT_CSS = `
+function standaloneReportCss(palette: ReportPalette): string {
+  return `
 /* Use longhand colors with var(): the PDF renderer does not support custom
    properties inside background/border shorthands. */
 :root {
   color-scheme: light;
-  --report-brand-ink: ${REPORT_BRAND_INK};
-  --report-brand-red: ${REPORT_BRAND_RED};
+  --report-ink: ${palette.ink};
+  --report-rule: ${palette.rule};
   --report-bg: #f1f1f2;
   --report-surface: #ffffff;
   --report-card: #f6f6f7;
-  --report-border: rgba(9, 11, 16, 0.16);
-  --report-border-subtle: rgba(9, 11, 16, 0.09);
+  --report-border: rgba(${palette.inkRgb}, 0.16);
+  --report-border-subtle: rgba(${palette.inkRgb}, 0.09);
   --report-text: #24344b;
   --report-muted: #52637a;
   --report-dim: #64748b;
-  --report-heading: var(--report-brand-ink);
-  --report-accent: var(--report-brand-ink);
-  --report-accent-soft: rgba(9, 11, 16, 0.08);
+  --report-heading: var(--report-ink);
+  --report-accent: var(--report-ink);
+  --report-accent-soft: rgba(${palette.inkRgb}, 0.08);
   --report-low: #1d5fd6;
   --report-low-soft: rgba(59, 111, 206, 0.08);
   --report-info-bg: #f4f7fb;
@@ -63,7 +106,7 @@ export const STANDALONE_REPORT_CSS = `
   --report-red: #d21f2c;
   --report-orange: #c2410c;
   --report-purple: #7c5cbf;
-  --report-shadow: 0 12px 36px rgba(12, 15, 20, 0.1), 0 0 0 1px rgba(9, 11, 16, 0.05);
+  --report-shadow: 0 12px 36px rgba(12, 15, 20, 0.1), 0 0 0 1px rgba(${palette.inkRgb}, 0.05);
   --report-sans: Inter, "Noto Sans SC", "Noto Sans CJK SC", "PingFang SC", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --report-mono: "JetBrains Mono", "Fira Code", "DejaVu Sans Mono", "Noto Sans CJK SC", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
@@ -86,7 +129,7 @@ body {
   margin: 0 auto;
   padding: 0;
   border-width: 1px; border-style: solid; border-color: var(--report-border);
-  border-top-width: 5px; border-top-style: solid; border-top-color: var(--report-brand-red);
+  border-top-width: 5px; border-top-style: solid; border-top-color: var(--report-rule);
   border-radius: 12px;
   background-color: var(--report-surface);
   box-shadow: var(--report-shadow);
@@ -95,7 +138,7 @@ body {
 .cyber-report .report-cover {
   padding: 38px 52px 34px;
   border-bottom-width: 1px; border-bottom-style: solid; border-bottom-color: var(--report-border);
-  background: linear-gradient(120deg, rgba(255, 59, 63, 0.08), #fff 75%);
+  background: linear-gradient(120deg, rgba(${palette.ruleRgb}, 0.08), #fff 75%);
 }
 .cyber-report .report-masthead { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 36px; color: var(--report-dim); font-size: 11px; letter-spacing: 0.12em; }
 .cyber-report .report-wordmark { color: var(--report-accent); font-size: 17px; font-weight: 800; letter-spacing: 0.22em; }
@@ -107,7 +150,7 @@ body {
 .cyber-report .report-cover-details dd { margin: 0; color: var(--report-heading); font-size: 13px; font-weight: 600; }
 .cyber-report .report-content { padding: 32px 52px 44px; }
 .cyber-report .report-content > :first-child { margin-top: 0; }
-.cyber-report .report-end { margin: 0 52px; padding: 18px 0 24px; border-top-width: 1px; border-top-style: solid; border-top-color: var(--report-border); color: var(--report-brand-ink); font-size: 10px; letter-spacing: 0.1em; }
+.cyber-report .report-end { margin: 0 52px; padding: 18px 0 24px; border-top-width: 1px; border-top-style: solid; border-top-color: var(--report-border); color: var(--report-ink); font-size: 10px; letter-spacing: 0.1em; }
 .cyber-report .report-end span { padding: 0 8px; }
 .cyber-report img { display: block; max-width: 100%; height: auto; margin: 20px auto; border-width: 1px; border-style: solid; border-color: var(--report-border); border-radius: 6px; }
 .cyber-report [id] { scroll-margin-top: 24px; }
@@ -202,7 +245,7 @@ body {
 .cyber-report th[align="right"], .cyber-report td[align="right"] { text-align: right; font-variant-numeric: tabular-nums; }
 .cyber-report th[align="center"], .cyber-report td[align="center"] { text-align: center; }
 .cyber-report tbody tr:last-child > td { border-bottom: 0; }
-.cyber-report tbody tr:nth-child(even) { background: rgba(9, 11, 16, 0.035); }
+.cyber-report tbody tr:nth-child(even) { background: rgba(${palette.inkRgb}, 0.035); }
 
 .cyber-report blockquote {
   margin: 12px 0;
@@ -262,9 +305,9 @@ html[lang="zh-CN"] .cyber-report [data-report-component="finding-card"][data-rep
 .cyber-report [data-report-appendix="task-preview"] {
   margin: 22px 0;
   overflow: hidden;
-  border: 1px solid rgba(9, 11, 16, 0.2);
+  border: 1px solid rgba(${palette.inkRgb}, 0.2);
   border-radius: 12px;
-  background: linear-gradient(135deg, rgba(9, 11, 16, 0.1), rgba(9, 11, 16, 0.025) 44%, #fff);
+  background: linear-gradient(135deg, rgba(${palette.inkRgb}, 0.1), rgba(${palette.inkRgb}, 0.025) 44%, #fff);
 }
 .cyber-report [data-report-appendix="task-preview"] > header {
   display: flex;
@@ -273,12 +316,12 @@ html[lang="zh-CN"] .cyber-report [data-report-component="finding-card"][data-rep
   margin: 0;
   padding: 15px 17px;
   border: 0;
-  border-bottom: 1px solid rgba(9, 11, 16, 0.16);
+  border-bottom: 1px solid rgba(${palette.inkRgb}, 0.16);
 }
 .cyber-report [data-report-appendix="task-preview"] h2 { margin: 2px 0 0; padding: 0; border: 0; color: var(--report-heading); font-size: 18px; }
 .cyber-report .report-appendix-kicker { color: var(--report-accent); font-size: 10px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
 .cyber-report .report-appendix-counts { display: flex; gap: 8px; margin-left: auto; }
-.cyber-report .report-appendix-count { min-width: 62px; padding: 5px 10px; border: 1px solid rgba(9, 11, 16, 0.18); border-radius: 8px; background: rgba(255, 255, 255, 0.72); color: var(--report-accent); font-size: 18px; font-weight: 700; line-height: 1.1; text-align: center; }
+.cyber-report .report-appendix-count { min-width: 62px; padding: 5px 10px; border: 1px solid rgba(${palette.inkRgb}, 0.18); border-radius: 8px; background: rgba(255, 255, 255, 0.72); color: var(--report-accent); font-size: 18px; font-weight: 700; line-height: 1.1; text-align: center; }
 .cyber-report .report-appendix-count small { display: block; margin-top: 3px; color: var(--report-dim); font-size: 9px; font-weight: 600; letter-spacing: 0.09em; text-transform: uppercase; }
 .cyber-report .report-appendix-body { padding: 14px; }
 .cyber-report .report-preview-tab-input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
@@ -286,7 +329,7 @@ html[lang="zh-CN"] .cyber-report [data-report-component="finding-card"][data-rep
 .cyber-report .report-preview-tab-label { display: inline-flex; align-items: center; gap: 7px; padding: 6px 10px; border-radius: 6px; color: var(--report-muted); cursor: pointer; font-size: 11px; font-weight: 600; }
 .cyber-report .report-preview-tab-label span { color: var(--report-dim); font-size: 10px; font-variant-numeric: tabular-nums; }
 .cyber-report #report-preview-assets:checked ~ .report-preview-tab-list label[for="report-preview-assets"],
-.cyber-report #report-preview-vulnerabilities:checked ~ .report-preview-tab-list label[for="report-preview-vulnerabilities"] { background-color: var(--report-surface); color: var(--report-accent); box-shadow: 0 1px 4px rgba(9, 11, 16, 0.12); }
+.cyber-report #report-preview-vulnerabilities:checked ~ .report-preview-tab-list label[for="report-preview-vulnerabilities"] { background-color: var(--report-surface); color: var(--report-accent); box-shadow: 0 1px 4px rgba(${palette.inkRgb}, 0.12); }
 .cyber-report .report-preview-panel { display: none; margin-top: 12px; }
 .cyber-report #report-preview-assets:checked ~ .report-preview-panels [data-report-preview-panel="assets"],
 .cyber-report #report-preview-vulnerabilities:checked ~ .report-preview-panels [data-report-preview-panel="vulnerabilities"] { display: block; }
@@ -318,7 +361,7 @@ html[lang="zh-CN"] .cyber-report [data-report-component="finding-card"][data-rep
 
 @media (max-width: 680px) {
   body { padding: 0; }
-  .cyber-report { border: 0; border-top-width: 4px; border-top-style: solid; border-top-color: var(--report-brand-red); border-radius: 0; box-shadow: none; }
+  .cyber-report { border: 0; border-top-width: 4px; border-top-style: solid; border-top-color: var(--report-rule); border-radius: 0; box-shadow: none; }
   .cyber-report .report-cover { padding: 26px 22px; }
   .cyber-report .report-masthead { margin-bottom: 24px; }
   .cyber-report .report-content { padding: 24px 22px 30px; }
@@ -337,15 +380,13 @@ html[lang="zh-CN"] .cyber-report [data-report-component="finding-card"][data-rep
   @page {
     size: A4;
     margin: 19mm 18mm 20mm;
-    @top-left { content: "CYBER / REPORT"; font: 8pt sans-serif; color: ${REPORT_BRAND_INK}; letter-spacing: 1pt; }
-    @bottom-left { content: "CYBER"; font: 8pt sans-serif; color: ${REPORT_BRAND_INK}; }
-    @bottom-right { content: counter(page) " / " counter(pages); font: 8pt sans-serif; color: #64748b; }
+${pageWordmark(palette.wordmark, palette.ink)}    @bottom-right { content: counter(page) " / " counter(pages); font: 8pt sans-serif; color: #64748b; }
   }
   @page report-cover { @top-left { content: none; } }
   html, body { background: #fff; }
   body { padding: 0; font-family: "DejaVu Sans", "Noto Sans CJK SC", sans-serif; font-size: 10pt; line-height: 1.75; }
   .cyber-report { width: 100%; padding: 0; border: 0; border-radius: 0; box-shadow: none; }
-  .cyber-report .report-cover { padding: 8mm 0 9mm; border-top: 1.4mm solid ${REPORT_BRAND_RED}; background: #fff; break-inside: avoid; }
+  .cyber-report .report-cover { padding: 8mm 0 9mm; border-top: 1.4mm solid ${palette.rule}; background: #fff; break-inside: avoid; }
   .cyber-report .report-cover[data-cover-page="true"] { page: report-cover; min-height: 235mm; padding-top: 12mm; break-after: page; }
   .cyber-report .report-cover[data-cover-page="true"] h1 { margin-top: 32mm; font-size: 30pt; }
   .cyber-report .report-masthead { margin-bottom: 12mm; }
@@ -380,6 +421,9 @@ html[lang="zh-CN"] .cyber-report [data-report-component="finding-card"][data-rep
   .cyber-report tr, .cyber-report img { break-inside: avoid; }
 }
 `.trim()
+}
+
+export const STANDALONE_REPORT_CSS = standaloneReportCss(reportPalette(CYBER_REPORT_BRAND))
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (character) => ({
@@ -537,7 +581,7 @@ function renderTaskPreview(options: StandaloneReportOptions): string {
   ].join('')
 }
 
-function appendReportData(fragment: string, options: StandaloneReportOptions): string {
+function appendReportData(fragment: string, options: StandaloneReportOptions, wordmark: string): string {
   const preview = renderTaskPreview(options)
   const normalized = fragment.trim()
   const header = /^<header\b(?=[^>]*data-report-component=["']report-header["'])[^>]*>([\s\S]*?)<\/header>/i.exec(normalized)
@@ -549,7 +593,7 @@ function appendReportData(fragment: string, options: StandaloneReportOptions): s
     : ''
   const cover = [
     `<header class="report-cover" data-cover-page="${Boolean(options.coverPage)}">`,
-    '<div class="report-masthead"><span class="report-wordmark">CYBER</span>',
+    `<div class="report-masthead">${wordmark ? `<span class="report-wordmark">${escapeHtml(wordmark)}</span>` : ''}`,
     `<span>${escapeHtml(options.documentLabel || 'Report')}</span></div>`,
     title,
     options.subtitle ? `<p class="report-subtitle">${escapeHtml(options.subtitle)}</p>` : '',
@@ -559,7 +603,7 @@ function appendReportData(fragment: string, options: StandaloneReportOptions): s
   const content = header
     ? `${header[1].slice(heading?.[0].length || 0)}${preview}${normalized.slice(header[0].length)}`
     : `${preview}${normalized}`
-  return `${cover}<div class="report-content">${content}</div><footer class="report-end">CYBER <span>·</span> ${escapeHtml(options.documentLabel || 'Report')}</footer>`
+  return `${cover}<div class="report-content">${content}</div><footer class="report-end">${wordmark ? `${escapeHtml(wordmark)} <span>·</span> ` : ''}${escapeHtml(options.documentLabel || 'Report')}</footer>`
 }
 
 /** Wrap a sanitized report-contract fragment as a portable HTML document. */
@@ -569,6 +613,7 @@ export function renderStandaloneReportHtml(
 ): string {
   const title = escapeHtml(options.title?.trim() || 'Report')
   const lang = normalizeLang(options.lang)
+  const palette = reportPalette(options.brand ?? CYBER_REPORT_BRAND)
   return [
     '<!doctype html>',
     `<html lang="${lang}">`,
@@ -578,11 +623,11 @@ export function renderStandaloneReportHtml(
     '<meta name="referrer" content="no-referrer">',
     `<meta http-equiv="Content-Security-Policy" content="${REPORT_EXPORT_CSP}">`,
     `<title>${title}</title>`,
-    `<style>${STANDALONE_REPORT_CSS}</style>`,
+    `<style>${standaloneReportCss(palette)}</style>`,
     '</head>',
     '<body>',
     '<main class="cyber-report" data-report-export="standalone">',
-    appendReportData(fragment, options),
+    appendReportData(fragment, options, palette.wordmark),
     '</main>',
     '</body>',
     '</html>',

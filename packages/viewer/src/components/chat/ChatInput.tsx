@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback, useId, type DragEvent, type ReactNode } from 'react'
+import { useState, useRef, useEffect, useLayoutEffect, useCallback, useId, type DragEvent, type ReactNode } from 'react'
 import { AtSign, CircleHelp, FileText, Keyboard, Paperclip, Send, Slash, Square, Upload, Wrench, X } from 'lucide-react'
 import { cn } from '@cyber/theme'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@cyber/ui'
@@ -88,6 +88,7 @@ export interface ChatInputProps {
   // (e.g. the host's Goal / eval config) — so it shares the one lifted surface
   // instead of floating as a separate card stacked above the composer.
   topSlot?: ReactNode
+  compact?: boolean
   className?: string
   inputClassName?: string
 }
@@ -206,6 +207,7 @@ export default function ChatInput({
   contextSizeLimit = 10240,
   leading,
   topSlot,
+  compact = false,
   className,
   inputClassName,
 }: ChatInputProps) {
@@ -475,12 +477,28 @@ export default function ChatInput({
     }
   }
 
-  useEffect(() => {
+  const resizeDraft = useCallback(() => {
     const el = textareaRef.current
     if (!el) return
-    el.style.height = 'auto'
-    el.style.height = Math.min(el.scrollHeight, 200) + 'px'
-  }, [draft])
+    el.style.height = ''
+    if (el.value) el.style.height = `${el.scrollHeight}px`
+  }, [])
+
+  useLayoutEffect(resizeDraft, [draft, resizeDraft])
+
+  useEffect(() => {
+    const el = textareaRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    let width: number | undefined
+    const observer = new ResizeObserver(([entry]) => {
+      const nextWidth = entry.borderBoxSize[0].inlineSize
+      if (nextWidth === width) return
+      width = nextWidth
+      resizeDraft()
+    })
+    observer.observe(el, { box: 'border-box' })
+    return () => observer.disconnect()
+  }, [resizeDraft])
 
   // Text pushed in from outside (e.g. an asset-pool "reference" click): append
   // it, focus, and drop the caret at the end. nonce-guarded so it lands exactly
@@ -517,6 +535,8 @@ export default function ChatInput({
     : enableAttachments
       ? 'Type a message or drop files...'
       : 'Type a message...'
+
+  const controlSize = compact ? 'h-8 w-8' : 'h-9 w-9'
 
   return (
     <div
@@ -620,7 +640,7 @@ export default function ChatInput({
         </div>
       )}
 
-      <div className="px-3 py-2 md:px-4 md:py-3">
+      <div className={compact ? undefined : 'px-3 py-2 md:px-4 md:py-3'}>
         {topSlot && (
           <div className="mb-2 overflow-hidden rounded-lg border border-border/60 bg-card/60 animate-in fade-in slide-in-from-bottom-1 duration-200">
             {topSlot}
@@ -667,7 +687,10 @@ export default function ChatInput({
           </div>
         )}
 
-        <div className="flex items-end gap-2 rounded-lg border border-border/70 bg-card/40 p-1 transition-shadow duration-150 focus-within:border-primary/60 focus-within:ring-1 focus-within:ring-primary/20">
+        <div className={cn(
+          'flex items-end rounded-lg border border-border/70 bg-card/40 p-1 transition-shadow duration-150 focus-within:border-primary/60 focus-within:ring-1 focus-within:ring-primary/20',
+          compact ? 'gap-1' : 'gap-2',
+        )}>
           {leading && <div className="shrink-0">{leading}</div>}
 
           {enableAttachments && (
@@ -684,7 +707,7 @@ export default function ChatInput({
                 type="button"
                 onClick={openFilePicker}
                 disabled={disabled}
-                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50"
+                className={cn('flex shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:opacity-50', controlSize)}
                 aria-label="Attach files"
               >
                 <Paperclip className="h-4 w-4" />
@@ -711,7 +734,8 @@ export default function ChatInput({
             disabled={disabled}
             placeholder={placeholder || defaultPlaceholder}
             className={cn(
-              'min-h-9 max-h-[120px] flex-1 resize-none border-0 bg-transparent px-2 py-1.5 text-sm leading-5 text-foreground',
+              'max-h-[120px] min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-2 py-1.5 text-sm leading-5 text-foreground placeholder-shown:overflow-hidden',
+              compact ? 'min-h-8' : 'min-h-9',
               'placeholder:text-muted-foreground',
               'focus:outline-none focus:ring-0',
               'disabled:cursor-not-allowed disabled:opacity-50',
@@ -731,7 +755,8 @@ export default function ChatInput({
                     setShowComposerHelp((open) => !open)
                   }}
                   className={cn(
-                    'grid h-9 w-9 shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground',
+                    'grid shrink-0 place-items-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground',
+                    controlSize,
                     showComposerHelp && 'bg-accent text-foreground',
                   )}
                   aria-label={composerHelp.label}
@@ -751,7 +776,8 @@ export default function ChatInput({
             onClick={canPause ? onPause : handleSend}
             disabled={canPause ? false : !canSend}
             className={cn(
-              'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-all duration-150 disabled:opacity-50',
+              'flex shrink-0 items-center justify-center rounded-lg transition-all duration-150 disabled:opacity-50',
+              controlSize,
               canPause
                 ? 'bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90'
                 : 'bg-primary text-primary-foreground',

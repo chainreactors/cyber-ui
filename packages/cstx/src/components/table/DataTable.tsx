@@ -801,6 +801,7 @@ export function CSTXTable({
   const exportRequiresSelection = config.exportRequiresSelection === true;
   const rowActions = (config.rowActions as TableActionConfig[] | undefined) ?? [];
   const enableCstxFlags = config.enableCstxFlags === true;
+  const enableTypeFilter = config.enableTypeFilter !== false;
   const showRowCount = config.showRowCount !== false;
 
   // Optional localization. `columnLabels` overrides inferred/explicit header titles by key;
@@ -1292,7 +1293,7 @@ export function CSTXTable({
   const hasActiveFilters = typeFilter.size > 0 || !!globalFilter;
   const showFilterChips = typeFilter.size > 0 && typeFilter.size < typeValues.length;
   const [filterPanelOpen, setFilterPanelOpen] = useState(false);
-  const hasTypeFilter = typeFilterKey && typeValues.length > 1;
+  const hasTypeFilter = enableTypeFilter && typeFilterKey && typeValues.length > 1;
 
   return (
     <div className="overflow-hidden rounded-lg border border-[var(--c-line,#e2e8f0)] bg-[var(--c-surface,#fff)] dark:border-[var(--c-line,#334155)] dark:bg-[var(--c-surface,#0f172a)]">

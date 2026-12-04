@@ -67,6 +67,13 @@ export const cstxTableManifest: ComponentManifest = {
       description: 'Column key to use as multi-select type filter bar (e.g. "type").',
     },
     {
+      key: 'enableTypeFilter',
+      label: 'Show type filter',
+      type: 'boolean',
+      default: true,
+      description: 'Show the Filter button and per-type filter bar for typeFilterKey. Turn off when the host filters by type itself.',
+    },
+    {
       key: 'commonBadgeKeys',
       label: 'Common header badges',
       type: 'object',

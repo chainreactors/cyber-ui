@@ -886,11 +886,11 @@ export function CSTXTable({
   const commonBadgeKeys = useMemo(() => {
     if (configuredCommonBadgeKeys.length > 0) return Array.from(new Set(configuredCommonBadgeKeys));
     const excludedKeys = new Set(columnsExclude ?? []);
-    const keys = [typeFilterKey, ...DEFAULT_COMMON_BADGE_KEYS].filter(
+    const keys = [enableTypeFilter ? typeFilterKey : undefined, ...DEFAULT_COMMON_BADGE_KEYS].filter(
       (key): key is string => typeof key === 'string' && key.length > 0 && !excludedKeys.has(key),
     );
     return Array.from(new Set(keys));
-  }, [columnsExclude, configuredCommonBadgeKeys, typeFilterKey]);
+  }, [columnsExclude, configuredCommonBadgeKeys, enableTypeFilter, typeFilterKey]);
 
   const commonBadges = useMemo(
     () => commonBadgeKeys

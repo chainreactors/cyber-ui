@@ -71,7 +71,7 @@ export const cstxTableManifest: ComponentManifest = {
       label: 'Show type filter',
       type: 'boolean',
       default: true,
-      description: 'Show the Filter button and per-type filter bar for typeFilterKey. Turn off when the host filters by type itself.',
+      description: 'Show the Filter button, per-type filter bar and single-type header badge for typeFilterKey. Turn off when the host filters by type itself.',
     },
     {
       key: 'commonBadgeKeys',

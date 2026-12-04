@@ -29,6 +29,13 @@ export const cstxTableManifest: ComponentManifest = {
       required: false,
       description: 'Enables forward navigation for server pagination when total is unknown.',
     },
+    {
+      key: 'offset',
+      label: 'Requested row offset',
+      shape: 'scalar',
+      required: false,
+      description: 'The offset of the page the host requested. When given, server pagination shows that page, so a host that restarts paging moves the table back to the first page.',
+    },
   ],
   propSlots: [
     {

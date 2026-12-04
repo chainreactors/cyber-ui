@@ -874,7 +874,9 @@ export function CSTXTable({
 
   const { resizingColumn, handleResizeStart, getAdjustedGridTemplate, resetColumnWidths } = useColumnResize();
 
-  const [serverPage, setServerPage] = useState(0);
+  const [internalServerPage, setServerPage] = useState(0);
+  const requestedOffset = typeof data.offset === 'number' && Number.isFinite(data.offset) ? data.offset : undefined;
+  const serverPage = requestedOffset === undefined ? internalServerPage : Math.floor(Math.max(0, requestedOffset) / pageSize);
   const serverPageCount = serverPagination ? Math.ceil(serverTotal / pageSize) || 1 : 0;
 
   // --- Data processing ---

@@ -101,6 +101,10 @@ export const hasCstxFlag = (node: unknown, flagValue: number): boolean => (
     (getCstxFlags(node) & normalizeCstxFlagMask(flagValue)) !== 0
 );
 
+export const everyHasCstxFlag = (nodes: readonly unknown[], flagValue: number): boolean => (
+    nodes.length > 0 && nodes.every(node => hasCstxFlag(node, flagValue))
+);
+
 export const getCstxFlagAddLabel = (option: CstxFlagOption): string => `标记为${option.label}`;
 export const getCstxFlagRemoveLabel = (option: CstxFlagOption): string => `取消${option.label}标记`;
 

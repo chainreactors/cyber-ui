@@ -29,6 +29,13 @@ export const cstxTableManifest: ComponentManifest = {
       required: false,
       description: 'Enables forward navigation for server pagination when total is unknown.',
     },
+    {
+      key: 'offset',
+      label: 'Requested row offset',
+      shape: 'scalar',
+      required: false,
+      description: 'The offset of the page the host requested. When given, server pagination shows that page, so a host that restarts paging moves the table back to the first page.',
+    },
   ],
   propSlots: [
     {
@@ -65,6 +72,13 @@ export const cstxTableManifest: ComponentManifest = {
       type: 'string',
       default: '',
       description: 'Column key to use as multi-select type filter bar (e.g. "type").',
+    },
+    {
+      key: 'enableTypeFilter',
+      label: 'Show type filter',
+      type: 'boolean',
+      default: true,
+      description: 'Show the Filter button, per-type filter bar and single-type header badge for typeFilterKey. Turn off when the host filters by type itself.',
     },
     {
       key: 'commonBadgeKeys',

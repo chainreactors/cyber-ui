@@ -15,6 +15,7 @@ import {
 import {
   CSTX_FLAG_OPTIONS,
   hasCstxFlag,
+  everyHasCstxFlag,
   getCstxFlagAddLabel,
   getCstxFlagRemoveLabel,
   type CstxFlagOption,
@@ -67,6 +68,40 @@ export const FLAG_DESCRIPTION_MAP: Record<string, string> = {
   HISTORIC_VULNERABLE: '历史漏洞 — 该资产曾存在已知漏洞',
 };
 
+function FlagMenuItems({ isActive, onSelect, i18n }: {
+  isActive: (option: CstxFlagOption) => boolean;
+  onSelect: (option: CstxFlagOption, active: boolean) => void;
+  i18n?: Record<string, unknown>;
+}) {
+  return (
+    <>
+      <DropdownMenuLabel className="text-xs" style={{ color: 'var(--c-faint)' }}>
+        {flagMessage(i18n, 'flags', '标记')}
+      </DropdownMenuLabel>
+      <DropdownMenuSeparator />
+      {CSTX_FLAG_OPTIONS.map(option => {
+        const active = isActive(option);
+        const Icon = FLAG_ICON_MAP[option.key] ?? Flag;
+        return (
+          <DropdownMenuItem
+            key={option.key}
+            onClick={(e: React.MouseEvent) => {
+              e.stopPropagation();
+              onSelect(option, active);
+            }}
+            className="gap-2 cursor-pointer"
+            title={flagDescription(option, i18n)}
+          >
+            <Icon className="h-3.5 w-3.5" style={{ color: FLAG_COLOR_MAP[option.key] }} />
+            <span className="flex-1">{flagAction(option, active, i18n)}</span>
+            {active && <span className="h-1.5 w-1.5 rounded-full" style={{ background: FLAG_COLOR_MAP[option.key] }} />}
+          </DropdownMenuItem>
+        );
+      })}
+    </>
+  );
+}
+
 export interface FlagCellProps {
   row: Row;
   onToggle: (flag: CstxFlagOption, active: boolean) => void;
@@ -115,29 +150,7 @@ export function FlagCell({ row, onToggle, i18n }: FlagCellProps) {
           borderColor: 'var(--c-line, rgba(150,178,224,0.15))',
         }}
       >
-        <DropdownMenuLabel className="text-xs" style={{ color: 'var(--c-faint)' }}>
-          {flagMessage(i18n, 'flags', '标记')}
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        {CSTX_FLAG_OPTIONS.map(option => {
-          const active = hasCstxFlag(node, option.value);
-          const Icon = FLAG_ICON_MAP[option.key] ?? Flag;
-          return (
-            <DropdownMenuItem
-              key={option.key}
-              onClick={(e: React.MouseEvent) => {
-                e.stopPropagation();
-                onToggle(option, active);
-              }}
-              className="gap-2 cursor-pointer"
-              title={flagDescription(option, i18n)}
-            >
-              <Icon className="h-3.5 w-3.5" style={{ color: FLAG_COLOR_MAP[option.key] }} />
-              <span className="flex-1">{flagAction(option, active, i18n)}</span>
-              {active && <span className="h-1.5 w-1.5 rounded-full" style={{ background: FLAG_COLOR_MAP[option.key] }} />}
-            </DropdownMenuItem>
-          );
-        })}
+        <FlagMenuItems isActive={option => hasCstxFlag(node, option.value)} onSelect={onToggle} i18n={i18n} />
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -146,22 +159,49 @@ export function FlagCell({ row, onToggle, i18n }: FlagCellProps) {
 export type BatchFlagMode = 'add' | 'remove';
 
 export interface BatchFlagMenuProps {
+  rows?: Row[];
   onApply: (flag: CstxFlagOption, mode: BatchFlagMode) => void;
   disabled?: boolean;
   i18n?: Record<string, unknown>;
 }
 
-/**
- * Batch flag menu for a multi-row selection. Unlike the per-row {@link FlagCell},
- * a selection has no single "active" state to toggle against, so add and remove are
- * offered as two explicit groups — otherwise the only reachable batch action is
- * "add", leaving no way to clear a flag from many rows at once.
- */
-export function BatchFlagMenu({ onApply, disabled, i18n }: BatchFlagMenuProps) {
+function GroupedBatchFlagItems({ onApply, i18n }: Pick<BatchFlagMenuProps, 'onApply' | 'i18n'>) {
   const groups: { mode: BatchFlagMode; label: string; makeLabel: (o: CstxFlagOption) => string }[] = [
     { mode: 'add', label: flagMessage(i18n, 'addFlags', '添加标记'), makeLabel: o => flagAction(o, false, i18n) },
     { mode: 'remove', label: flagMessage(i18n, 'removeFlags', '移除标记'), makeLabel: o => flagAction(o, true, i18n) },
   ];
+  return (
+    <>
+      {groups.map((group, gi) => (
+        <React.Fragment key={group.mode}>
+          {gi > 0 && <DropdownMenuSeparator />}
+          <DropdownMenuLabel className="text-xs" style={{ color: 'var(--c-faint)' }}>
+            {group.label}
+          </DropdownMenuLabel>
+          {CSTX_FLAG_OPTIONS.map(option => {
+            const Icon = FLAG_ICON_MAP[option.key] ?? Flag;
+            return (
+              <DropdownMenuItem
+                key={option.key}
+                onClick={(e: React.MouseEvent) => {
+                  e.stopPropagation();
+                  onApply(option, group.mode);
+                }}
+                className="gap-2 cursor-pointer"
+                title={flagDescription(option, i18n)}
+              >
+                <Icon className="h-3.5 w-3.5" style={{ color: FLAG_COLOR_MAP[option.key] }} />
+                <span className="flex-1">{group.makeLabel(option)}</span>
+              </DropdownMenuItem>
+            );
+          })}
+        </React.Fragment>
+      ))}
+    </>
+  );
+}
+
+export function BatchFlagMenu({ rows, onApply, disabled, i18n }: BatchFlagMenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -190,31 +230,9 @@ export function BatchFlagMenu({ onApply, disabled, i18n }: BatchFlagMenuProps) {
           borderColor: 'var(--c-line, rgba(150,178,224,0.15))',
         }}
       >
-        {groups.map((group, gi) => (
-          <React.Fragment key={group.mode}>
-            {gi > 0 && <DropdownMenuSeparator />}
-            <DropdownMenuLabel className="text-xs" style={{ color: 'var(--c-faint)' }}>
-              {group.label}
-            </DropdownMenuLabel>
-            {CSTX_FLAG_OPTIONS.map(option => {
-              const Icon = FLAG_ICON_MAP[option.key] ?? Flag;
-              return (
-                <DropdownMenuItem
-                  key={option.key}
-                  onClick={(e: React.MouseEvent) => {
-                    e.stopPropagation();
-                    onApply(option, group.mode);
-                  }}
-                  className="gap-2 cursor-pointer"
-                  title={flagDescription(option, i18n)}
-                >
-                  <Icon className="h-3.5 w-3.5" style={{ color: FLAG_COLOR_MAP[option.key] }} />
-                  <span className="flex-1">{group.makeLabel(option)}</span>
-                </DropdownMenuItem>
-              );
-            })}
-          </React.Fragment>
-        ))}
+        {rows
+          ? <FlagMenuItems isActive={option => everyHasCstxFlag(rows, option.value)} onSelect={(option, active) => onApply(option, active ? 'remove' : 'add')} i18n={i18n} />
+          : <GroupedBatchFlagItems onApply={onApply} i18n={i18n} />}
       </DropdownMenuContent>
     </DropdownMenu>
   );

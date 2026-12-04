@@ -801,6 +801,7 @@ export function CSTXTable({
   const exportRequiresSelection = config.exportRequiresSelection === true;
   const rowActions = (config.rowActions as TableActionConfig[] | undefined) ?? [];
   const enableCstxFlags = config.enableCstxFlags === true;
+  const enableTypeFilter = config.enableTypeFilter !== false;
   const showRowCount = config.showRowCount !== false;
 
   // Optional localization. `columnLabels` overrides inferred/explicit header titles by key;
@@ -873,7 +874,9 @@ export function CSTXTable({
 
   const { resizingColumn, handleResizeStart, getAdjustedGridTemplate, resetColumnWidths } = useColumnResize();
 
-  const [serverPage, setServerPage] = useState(0);
+  const [internalServerPage, setServerPage] = useState(0);
+  const requestedOffset = typeof data.offset === 'number' && Number.isFinite(data.offset) ? data.offset : undefined;
+  const serverPage = requestedOffset === undefined ? internalServerPage : Math.floor(Math.max(0, requestedOffset) / pageSize);
   const serverPageCount = serverPagination ? Math.ceil(serverTotal / pageSize) || 1 : 0;
 
   // --- Data processing ---
@@ -885,11 +888,11 @@ export function CSTXTable({
   const commonBadgeKeys = useMemo(() => {
     if (configuredCommonBadgeKeys.length > 0) return Array.from(new Set(configuredCommonBadgeKeys));
     const excludedKeys = new Set(columnsExclude ?? []);
-    const keys = [typeFilterKey, ...DEFAULT_COMMON_BADGE_KEYS].filter(
+    const keys = [enableTypeFilter ? typeFilterKey : undefined, ...DEFAULT_COMMON_BADGE_KEYS].filter(
       (key): key is string => typeof key === 'string' && key.length > 0 && !excludedKeys.has(key),
     );
     return Array.from(new Set(keys));
-  }, [columnsExclude, configuredCommonBadgeKeys, typeFilterKey]);
+  }, [columnsExclude, configuredCommonBadgeKeys, enableTypeFilter, typeFilterKey]);
 
   const commonBadges = useMemo(
     () => commonBadgeKeys
@@ -1292,7 +1295,7 @@ export function CSTXTable({
   const hasActiveFilters = typeFilter.size > 0 || !!globalFilter;
   const showFilterChips = typeFilter.size > 0 && typeFilter.size < typeValues.length;
   const [filterPanelOpen, setFilterPanelOpen] = useState(false);
-  const hasTypeFilter = typeFilterKey && typeValues.length > 1;
+  const hasTypeFilter = enableTypeFilter && typeFilterKey && typeValues.length > 1;
 
   return (
     <div className="overflow-hidden rounded-lg border border-[var(--c-line,#e2e8f0)] bg-[var(--c-surface,#fff)] dark:border-[var(--c-line,#334155)] dark:bg-[var(--c-surface,#0f172a)]">
@@ -1360,6 +1363,7 @@ export function CSTXTable({
               </span>
               {enableCstxFlags && (
                 <BatchFlagMenu
+                  rows={selectedOriginalRows}
                   i18n={i18n}
                   onApply={(flag, mode) => {
                     onAction?.('batchFlagToggle', {

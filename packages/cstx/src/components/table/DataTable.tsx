@@ -1360,6 +1360,7 @@ export function CSTXTable({
               </span>
               {enableCstxFlags && (
                 <BatchFlagMenu
+                  rows={selectedOriginalRows}
                   i18n={i18n}
                   onApply={(flag, mode) => {
                     onAction?.('batchFlagToggle', {

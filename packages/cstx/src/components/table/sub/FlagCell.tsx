@@ -159,10 +159,46 @@ export function FlagCell({ row, onToggle, i18n }: FlagCellProps) {
 export type BatchFlagMode = 'add' | 'remove';
 
 export interface BatchFlagMenuProps {
-  rows: Row[];
+  rows?: Row[];
   onApply: (flag: CstxFlagOption, mode: BatchFlagMode) => void;
   disabled?: boolean;
   i18n?: Record<string, unknown>;
+}
+
+function GroupedBatchFlagItems({ onApply, i18n }: Pick<BatchFlagMenuProps, 'onApply' | 'i18n'>) {
+  const groups: { mode: BatchFlagMode; label: string; makeLabel: (o: CstxFlagOption) => string }[] = [
+    { mode: 'add', label: flagMessage(i18n, 'addFlags', '添加标记'), makeLabel: o => flagAction(o, false, i18n) },
+    { mode: 'remove', label: flagMessage(i18n, 'removeFlags', '移除标记'), makeLabel: o => flagAction(o, true, i18n) },
+  ];
+  return (
+    <>
+      {groups.map((group, gi) => (
+        <React.Fragment key={group.mode}>
+          {gi > 0 && <DropdownMenuSeparator />}
+          <DropdownMenuLabel className="text-xs" style={{ color: 'var(--c-faint)' }}>
+            {group.label}
+          </DropdownMenuLabel>
+          {CSTX_FLAG_OPTIONS.map(option => {
+            const Icon = FLAG_ICON_MAP[option.key] ?? Flag;
+            return (
+              <DropdownMenuItem
+                key={option.key}
+                onClick={(e: React.MouseEvent) => {
+                  e.stopPropagation();
+                  onApply(option, group.mode);
+                }}
+                className="gap-2 cursor-pointer"
+                title={flagDescription(option, i18n)}
+              >
+                <Icon className="h-3.5 w-3.5" style={{ color: FLAG_COLOR_MAP[option.key] }} />
+                <span className="flex-1">{group.makeLabel(option)}</span>
+              </DropdownMenuItem>
+            );
+          })}
+        </React.Fragment>
+      ))}
+    </>
+  );
 }
 
 export function BatchFlagMenu({ rows, onApply, disabled, i18n }: BatchFlagMenuProps) {
@@ -194,7 +230,9 @@ export function BatchFlagMenu({ rows, onApply, disabled, i18n }: BatchFlagMenuPr
           borderColor: 'var(--c-line, rgba(150,178,224,0.15))',
         }}
       >
-        <FlagMenuItems isActive={option => everyHasCstxFlag(rows, option.value)} onSelect={(option, active) => onApply(option, active ? 'remove' : 'add')} i18n={i18n} />
+        {rows
+          ? <FlagMenuItems isActive={option => everyHasCstxFlag(rows, option.value)} onSelect={(option, active) => onApply(option, active ? 'remove' : 'add')} i18n={i18n} />
+          : <GroupedBatchFlagItems onApply={onApply} i18n={i18n} />}
       </DropdownMenuContent>
     </DropdownMenu>
   );

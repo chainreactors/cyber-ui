@@ -14,6 +14,7 @@ export const CSTX_FLAGS = {
 
 export const CSTX_FLAGS_ALL = Object.values(CSTX_FLAGS).reduce((mask, value) => mask | value, 0);
 export const DEFAULT_CSTX_EXCLUDE_MASK = CSTX_FLAGS.HONEYPOT
+    | CSTX_FLAGS.NOISE
     | CSTX_FLAGS.FALSE_POSITIVE
     | CSTX_FLAGS.MANUAL_IGNORED;
 
